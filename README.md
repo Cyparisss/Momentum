@@ -6,12 +6,12 @@
 
 Momentum is a parkour game prototype built in **Unreal Engine 5.7** (C++ and Blueprints). It is inspired by the *Tony Hawk* games, with parkour instead of skateboarding: the player chains movement tricks into combos, banks points, and spends that score to unlock the next zones of the map.
 
-The prototype is set in a ruined city (`Lvl_RuinedCity`, about 80 m x 80 m) split into three zones with different styles. Several routes exist in each zone (low slide line, mid terraces, high wall-run line).
+The prototype is set in a ruined city (`Lvl_RuinedCity`, about 80 m x 80 m) split into three zones with different styles. Several routes exist in each zone (low slide line, mid terraces, high wall-run line). The game starts on a main menu (`Lvl_MainMenu`) and has a pause menu, settings (graphics, controls, mouse), a Slate HUD, sound effects and music.
 
 ### Summary of Deliverables
 
-* **Unreal Project**: complete project with all source files (C++ module `Source/Momentum/Parkour/`, Blueprints, map, materials).
-* **Playable Prototype**: `Lvl_RuinedCity`, set as the default map.
+* **Unreal Project**: complete project with all source files (C++ module `Source/SandWalker/Parkour/` — the internal module keeps its original code name, Blueprints, map, materials).
+* **Playable Prototype**: `Lvl_MainMenu` (default map) leading to `Lvl_RuinedCity`. A packaged build is produced with `PackageBuild.bat` (output `Momentum_Build\Windows\Momentum.exe`).
 * **Technical Documentation**: this document.
 * **AI Statement of Intent**: section 3.
 
@@ -33,8 +33,13 @@ BP_PlatformingCharacter (existing movement: run, jump, double jump, wall jump, d
 
 World:  UParkourScoreSubsystem (score, combo)  <--  AParkourGate (unlock on score)
                                                <--  AParkourZoneVolume (zone name)
-HUD:    AParkourHUD (set on BP_PlatformingGameMode)
+HUD:    AParkourHUD (set on BP_PlatformingGameMode) -> SParkourHUD (Slate) + pause menu (SParkourMenu)
+Menu:   AParkourMenuGameMode / AParkourMenuPlayerController / AParkourMenuCamera (Lvl_MainMenu)
+Game instance: UParkourSettings (keys, FOV, mouse, graphics, saved to GameUserSettings.ini)
+Audio:  ParkourAudio.h (header-only helpers: one-shots, music, Slate sounds)
 ```
+
+The internal code module keeps its original name `SandWalker` (renaming it would break the Blueprint class references). The game itself is named **Momentum**: project display name, window title, menu title, and the packaged executable `Momentum.exe` (build target `Momentum`, `Source/Momentum.Target.cs`).
 
 ---
 
@@ -68,23 +73,37 @@ All thresholds are exposed as properties on the components.
 
 ### 2.4 Progression: Gates & Zones
 
-* **`AParkourGate`**: a wall with a "LOCKED" sign that sinks into the ground once the banked score reaches `RequiredScore`.
+* **`AParkourGate`**: a wall with a "LOCKED" sign that sinks into the ground once the banked score reaches `RequiredScore` (the score is a threshold on the banked total; it is tuned per gate in the level).
 * **`AParkourZoneVolume`**: named volume shown on the HUD.
-* **`AParkourHUD`**: canvas HUD (score, zone, combo with a timer bar, trick feed, next objective with a progress bar, banner for unlocks and bails).
 
-### 2.5 Level Design: `Lvl_RuinedCity`
+### 2.5 User Interface, Settings and Audio
+
+All UI is written in C++ with Slate (no UMG assets), with a shared palette in `ParkourUIStyle.h`.
+
+* **HUD (`AParkourHUD` / `SParkourHUD`)**: score (counts up smoothly), current zone, combo panel (multiplier, running total, timer bar), trick feed, banner for unlocks and bails, next-zone objective with a progress bar, speed readout, and key hints that follow the rebinding. The HUD is in English, the menus in French.
+* **Main menu (`Lvl_MainMenu`)**: Play / Settings / Quit over a slowly orbiting camera on a small plaza scene.
+* **Pause menu** (Esc in a packaged build, P in the editor where Esc stops the play session, Start on a gamepad): Resume, Settings, Main menu, Quit. The game is paused and the music stays on at a lower volume.
+* **Settings (`UParkourSettings`, a game-instance subsystem)**, applied immediately and saved between sessions:
+  * *Graphics*: FOV (60-120), FPS limit, graphics quality, resolution, display mode, V-Sync. Resolution and display mode only apply in a packaged build.
+  * *Controls*: rebinding of movement, jump, dash, flip, backflip, spin and slide, with conflict detection (a key already used, or a reserved key, is refused with a message) and a reset button. Enhanced Input mappings are patched at runtime for the keys they cover; the other keys are read by the components through `ParkourKey(...)`.
+  * *Mouse*: sensitivity (10 % to 300 %) and invert vertical / horizontal axis, applied as two Enhanced Input modifiers on the mouse look mapping. The gamepad stick is not affected.
+* **Audio**: all sounds are synthesized by script and imported in `/Game/Parkour/Audio`: UI hover / click / back, pause open, trick (pitch rises with the combo), combo banked, bail, zone unlock, and two looping music tracks (a calm hip-hop beat for the menu, a breakbeat track for the game). They can be replaced by real assets with the same names.
+
+### 2.6 Level Design: `Lvl_RuinedCity`
 
 | Zone | Style | Access |
 | :--- | :--- | :--- |
 | **Old Plaza** (start) | sandstone blocks, pale cobblestones, fountain, ring of broken columns | free |
-| **Market Streets** | red/ochre brick facades with windows, stalls with striped awnings, barrels, lamp posts, dark cobblestones | Gate 1: 4 000 pts |
-| **Rooftops** | concrete, slate and terracotta roofs, chimneys, antennas, water tank on the central tower | Gate 2: 12 000 pts |
+| **Market Streets** | red/ochre brick facades with windows, stalls with striped awnings, barrels, lamp posts, dark cobblestones | Gate 1: 12 000 pts |
+| **Rooftops** | concrete, slate and terracotta roofs, chimneys, antennas, water tank on the central tower | Gate 2: 35 000 pts |
 
 Each zone offers several lines: low (slide vault blocks), mid (stairs, terraces, gaps to double jump), high (wall-run walls to the rooftops).
 
-Materials: `M_City_Pattern` is a procedural material (bricks, stone blocks, tiles, cobblestones, planks, stripes) placed from the world position, so the pattern keeps the same scale on any wall. It has 14 instances in `/Game/Parkour/Materials`. The level is currently a blockout made of primitive meshes.
+Materials: `M_City_Pattern` is a procedural material (bricks, stone blocks, tiles, cobblestones, planks, stripes) placed from the world position, so the pattern keeps the same scale on any wall. It has 14 instances in `/Game/Parkour/Materials`. The level is currently a blockout made of primitive meshes (three meshes: cube, cylinder, chamfered cube; the cube is a Nanite copy).
 
-### 2.6 Main Technical Choices
+**Level boundaries**: the four outer walls stay the real limit but are dressed to look like a ruined city: an irregular crown above the walls, a cornice, moss patches, and three layers of ruined towers beyond the walls forming a skyline (none of the added pieces casts a shadow, so the lighting is unchanged). A hidden collision volume above each wall keeps the player inside even in the air. These actors are in the `Boundary` folder of the level.
+
+### 2.7 Main Technical Choices
 
 * **One component per mechanic**: each mechanic can be enabled, disabled or tuned independently.
 * **Reuse of the existing movement**: the components drive `CharacterMovementComponent` (friction, braking, velocity) instead of building a parallel movement system.
@@ -92,12 +111,15 @@ Materials: `M_City_Pattern` is a procedural material (bricks, stone blocks, tile
 * **Procedural poses**: slide, vault, wall run and flips tilt the mesh in code, for lack of dedicated animations.
 * **Procedural city materials**: avoid the same texture repeating everywhere without a texture pipeline.
 
-### 2.7 Current Status & Known Limitations
+### 2.8 Performance, Build and Status
 
-* The mechanics are implemented and compile, but the **gameplay tuning has not been playtested yet** (a test checklist is in `Source/Momentum/Parkour/TEST_SESSION_01.md`).
+* The mechanics are implemented and compile, but the **gameplay tuning has not been fully playtested** (a test checklist is in `Source/SandWalker/Parkour/TEST_SESSION_01.md`).
 * No dedicated parkour animations yet (procedural poses).
-* No respawn, saving, sound, menus or character customization yet.
-* To make the C++ permanent after a code change, close the editor and run `RebuildAndOpen.bat`.
+* **Performance**: profiling in the editor showed that gameplay logic costs about 1 ms per frame, so the CPU load came from rendering and from the uncapped frame rate. Changes: hardware ray tracing disabled, a default frame limit of 120 FPS (60 in the main menu; the player can change it), the 326 plain cubes of the level replaced by a Nanite copy, and the FOV no longer reapplied every frame. The improvement has not been measured on a packaged build yet.
+* **Lighting**: a single directional light with sky light; the sun settings are the original ones.
+* **Building**: close the editor and run `PackageBuild.bat` (Windows, Development configuration, target `Momentum`). The result is in `Momentum_Build\Windows`. `RebuildAndOpen.bat` rebuilds the editor binaries and reopens the editor. A code change made with Live Coding is not permanent until one of these full builds is done.
+* The packaged folder still contains an internal `SandWalker` sub-folder, because Unreal names it after the `.uproject` file.
+* No respawn, progress saving or character customization yet. Menus, settings, HUD and audio were checked through logs, console commands and the compile; a hands-on playtest (layout, sound, feel) of the packaged build is still to do.
 
 ---
 
@@ -123,5 +145,5 @@ AI (Claude by Anthropic and Gemini by Google) was used only for **creating/setti
 * All map elements and layout adjustments on `Lvl_RuinedCity` were inspected directly in Unreal Editor to ensure playable paths, proper collision, and readable sightlines across all three zones (Old Plaza, Market Streets, Rooftops).
 * Animation references and suggestions were manually checked for compatibility with the project skeleton and the `Variant_Platforming` setup.
 * Any troubleshooting advice regarding mechanics or scoring was reviewed, adapted, and implemented manually in the C++ components and Blueprints rather than pasted blindly.
-* Gameplay tuning, physics thresholds, HUD readability, and progression gates (`AParkourGate`) are tested and adjusted in-engine using the checklist in `Source/Momentum/Parkour/TEST_SESSION_01.md`.
-* Project builds and persistence are verified locally by closing the editor and running `RebuildAndOpen.bat`.
+* Gameplay tuning, physics thresholds, HUD readability, and progression gates (`AParkourGate`) are tested and adjusted in-engine using the checklist in `Source/SandWalker/Parkour/TEST_SESSION_01.md`.
+* Project builds and persistence are verified locally by closing the editor and running `RebuildAndOpen.bat` / `PackageBuild.bat`.
