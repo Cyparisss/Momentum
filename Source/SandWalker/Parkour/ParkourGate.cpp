@@ -1,5 +1,6 @@
 #include "ParkourGate.h"
 #include "ParkourScoreSubsystem.h"
+#include "ParkourAudio.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
@@ -130,6 +131,7 @@ void AParkourGate::Unlock(bool bInstant)
 	if (UParkourScoreSubsystem* Sub = World ? World->GetSubsystem<UParkourScoreSubsystem>() : nullptr)
 	{
 		Sub->ShowBanner(FString::Printf(TEXT("ZONE UNLOCKED: %s"), *GateName), 3.5f, FLinearColor(0.3f, 1.f, 0.45f, 1.f));
+		ParkourAudio::Play2D(World, TEXT("SFX_Unlock"), 0.9f);
 	}
 }
 

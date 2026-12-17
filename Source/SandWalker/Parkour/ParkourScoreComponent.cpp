@@ -1,4 +1,5 @@
 #include "ParkourScoreComponent.h"
+#include "ParkourSettings.h"
 #include "ParkourScoreSubsystem.h"
 #include "ParkourSlideComponent.h"
 #include "GameFramework/Character.h"
@@ -208,15 +209,15 @@ void UParkourScoreComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		if (const APlayerController* PC = Cast<APlayerController>(Char->GetController()))
 		{
-			if (PC->WasInputKeyJustPressed(FlipKey) || PC->WasInputKeyJustPressed(FlipPadKey))
+			if (PC->WasInputKeyJustPressed(ParkourKey(this, EParkourAction::Flip, FlipKey)) || PC->WasInputKeyJustPressed(FlipPadKey))
 			{
 				StartTrick(Char, EParkourTrickKind::Flip);
 			}
-			else if (PC->WasInputKeyJustPressed(BackflipKey) || PC->WasInputKeyJustPressed(BackflipPadKey))
+			else if (PC->WasInputKeyJustPressed(ParkourKey(this, EParkourAction::Backflip, BackflipKey)) || PC->WasInputKeyJustPressed(BackflipPadKey))
 			{
 				StartTrick(Char, EParkourTrickKind::Backflip);
 			}
-			else if (PC->WasInputKeyJustPressed(SpinKey) || PC->WasInputKeyJustPressed(SpinPadKey))
+			else if (PC->WasInputKeyJustPressed(ParkourKey(this, EParkourAction::Spin, SpinKey)) || PC->WasInputKeyJustPressed(SpinPadKey))
 			{
 				StartTrick(Char, EParkourTrickKind::Spin);
 			}

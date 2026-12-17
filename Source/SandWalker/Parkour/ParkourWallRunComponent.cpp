@@ -1,4 +1,5 @@
 #include "ParkourWallRunComponent.h"
+#include "ParkourSettings.h"
 #include "ParkourScoreComponent.h"
 #include "ParkourSlideComponent.h"
 #include "GameFramework/Character.h"
@@ -205,7 +206,7 @@ void UParkourWallRunComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	// ---- jump off the wall ----
 	if (const APlayerController* PC = Cast<APlayerController>(Char->GetController()))
 	{
-		if (PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom))
+		if (PC->WasInputKeyJustPressed(ParkourKey(this, EParkourAction::Jump, EKeys::SpaceBar)) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom))
 		{
 			StopRun(Char, true);
 			return;

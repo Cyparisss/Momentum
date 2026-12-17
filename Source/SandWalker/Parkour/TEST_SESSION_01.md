@@ -38,3 +38,14 @@ Enchaînements : slide > saut > flip > wall run > atterrissage : aucun mouvement
 
 ## 4. Rapport
 Pour chaque point : OK / bug / « pas agréable » + une phrase. Capture si c'est visuel.
+
+## 5. Interface (menus, paramètres, HUD)
+Pause : Échap en build, **P** dans l'éditeur (Échap arrête le PIE), Start sur manette.
+- [ ] Menu principal : Jouer lance la ville, Paramètres s'ouvre, Quitter ferme. Boutons lisibles, survol visible.
+- [ ] Pause : Reprendre, Paramètres, Menu principal fonctionnent ; le jeu est bien figé pendant la pause.
+- [ ] FOV : le curseur change la caméra immédiatement en jeu ; la valeur est conservée après relance.
+- [ ] Limite de FPS, qualité, V-Sync : changent réellement (stat fps / rendu). Résolution + mode d'affichage : à tester dans un jeu packagé (ignorés dans l'éditeur).
+- [ ] Contrôles : changer Saut, Dash, ZQSD et les tricks ; la nouvelle touche marche en jeu, l'ancienne ne fait plus rien.
+- [ ] Conflit : assigner une touche déjà utilisée affiche un message rouge et ne change rien.
+- [ ] « Réinitialiser les contrôles » remet les touches par défaut (Saut = Espace, Dash = Shift, Slide = Ctrl...).
+- [ ] HUD : score / combo / feed lisibles à 1080p et sans gêner la vue ; la bannière apparaît à un déblocage ; les touches affichées en bas à droite suivent le rebind.

@@ -1,4 +1,5 @@
 #include "ParkourSlideComponent.h"
+#include "ParkourSettings.h"
 #include "ParkourScoreComponent.h"
 #include "ParkourSlideVaultComponent.h"
 #include "ParkourWallRunComponent.h"
@@ -37,8 +38,8 @@ void UParkourSlideComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 
 	const APlayerController* PC = Cast<APlayerController>(Char->GetController());
 	const bool bLocal = PC && Char->IsLocallyControlled();
-	const bool bHeld = bLocal && (PC->IsInputKeyDown(SlideKey) || PC->IsInputKeyDown(SlidePadKey));
-	const bool bPressed = bLocal && (PC->WasInputKeyJustPressed(SlideKey) || PC->WasInputKeyJustPressed(SlidePadKey));
+	const bool bHeld = bLocal && (PC->IsInputKeyDown(ParkourKey(this, EParkourAction::Slide, SlideKey)) || PC->IsInputKeyDown(SlidePadKey));
+	const bool bPressed = bLocal && (PC->WasInputKeyJustPressed(ParkourKey(this, EParkourAction::Slide, SlideKey)) || PC->WasInputKeyJustPressed(SlidePadKey));
 
 	// ---------- start (also chains again while the previous slide is still blending out) ----------
 	if (State != EState::Sliding && bEnabled && bHeld && bGrounded && V >= MinEnterSpeed && (bPressed || TimeSinceAir < LandingGrace))

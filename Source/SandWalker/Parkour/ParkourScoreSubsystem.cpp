@@ -5,6 +5,7 @@
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "HAL/IConsoleManager.h"
+#include "ParkourAudio.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogParkourScore, Log, All);
 
@@ -95,6 +96,7 @@ void UParkourScoreSubsystem::RegisterTrick(FName TrickId, int32 Points)
 	ComboTimeRemaining = ComboTimeout;
 
 	OnTrickScored.Broadcast(TrickId, Points, ComboMultiplier, GetComboScore());
+	ParkourAudio::Play2D(GetWorld(), TEXT("SFX_Trick"), 0.55f, FMath::Min(1.f + 0.07f * (ComboMultiplier - 1), 1.6f)); // climbs with the combo
 	AddFeed(FString::Printf(TEXT("%s  +%d"), *TrickId.ToString(), Points), FLinearColor(1.f, 0.85f, 0.25f, 1.f));
 }
 
@@ -116,6 +118,7 @@ void UParkourScoreSubsystem::BankCombo()
 	const int32 Points = GetComboScore();
 	BankedScore += Points;
 	OnComboBanked.Broadcast(Points);
+	ParkourAudio::Play2D(GetWorld(), TEXT("SFX_Bank"), 0.8f);
 	OnScoreChanged.Broadcast(BankedScore);
 	AddFeed(FString::Printf(TEXT("COMBO BANKED  +%s"), *FText::AsNumber(Points).ToString()), FLinearColor(0.3f, 1.f, 0.4f, 1.f), 3.f);
 	ResetCombo();
@@ -129,6 +132,7 @@ void UParkourScoreSubsystem::FailCombo(const FString& Reason)
 	}
 	const int32 Lost = GetComboScore();
 	OnComboFailed.Broadcast(Lost);
+	ParkourAudio::Play2D(GetWorld(), TEXT("SFX_Bail"), 0.85f);
 	ShowBanner(Reason, 1.6f, FLinearColor(1.f, 0.25f, 0.2f, 1.f));
 	AddFeed(FString::Printf(TEXT("COMBO LOST  -%s"), *FText::AsNumber(Lost).ToString()), FLinearColor(1.f, 0.3f, 0.25f, 1.f), 3.f);
 	ResetCombo();

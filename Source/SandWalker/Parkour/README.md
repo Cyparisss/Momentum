@@ -18,3 +18,11 @@ Extras:
 - UParkourSlideVaultComponent: automatic slide vault over low deep obstacles (replaces the ledge grab in BP_PlatformingCharacter).
 - UParkourWallRunComponent: wall run along vertical walls (jump = wall jump off, keeps speed).
 - UParkourSlideComponent: hold CTRL to slide (momentum kept, progressive body blend, fades back to run).
+
+UI (Slate, C++ only, no UMG asset):
+- ParkourUIStyle.h: shared palette / fonts / rounded brushes (all widgets use it).
+- ParkourHUDWidget: in-game HUD (score, zone, combo + timer, trick feed, banner, next zone, speed, key hints that follow the rebinding). Hosted by AParkourHUD.
+- ParkourMenuWidget: main menu (Lvl_MainMenu), pause menu (Esc / P / Start) and settings (Graphics + Controls tabs).
+- ParkourSettings (GameInstance subsystem): FOV, FPS limit, quality, resolution, window mode, V-Sync (UGameUserSettings) + key rebinding with conflict detection. Saved in GameUserSettings.ini, section [SandWalker.Parkour].
+- Rebindable: Move x4, Jump, Dash (Enhanced Input contexts patched at runtime), Flip / Backflip / Spin / Slide (polled keys). Look, pause and gamepad stay fixed.
+- ParkourMenu: AParkourMenuGameMode / AParkourMenuPlayerController / AParkourMenuCamera (orbiting background camera) for Lvl_MainMenu.
