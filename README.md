@@ -1,16 +1,16 @@
-# SandWalker: Project README & Technical Documentation
+# Momentum: Project README & Technical Documentation
 
 ---
 
 ## 1. Project Overview & Deliverables
 
-SandWalker is a parkour game prototype built in **Unreal Engine 5.7** (C++ and Blueprints). It is inspired by the *Tony Hawk* games, with parkour instead of skateboarding: the player chains movement tricks into combos, banks points, and spends that score to unlock the next zones of the map.
+Momentum is a parkour game prototype built in **Unreal Engine 5.7** (C++ and Blueprints). It is inspired by the *Tony Hawk* games, with parkour instead of skateboarding: the player chains movement tricks into combos, banks points, and spends that score to unlock the next zones of the map.
 
 The prototype is set in a ruined city (`Lvl_RuinedCity`, about 80 m x 80 m) split into three zones with different styles. Several routes exist in each zone (low slide line, mid terraces, high wall-run line).
 
 ### Summary of Deliverables
 
-* **Unreal Project**: complete project with all source files (C++ module `Source/SandWalker/Parkour/`, Blueprints, map, materials).
+* **Unreal Project**: complete project with all source files (C++ module `Source/Momentum/Parkour/`, Blueprints, map, materials).
 * **Playable Prototype**: `Lvl_RuinedCity`, set as the default map.
 * **Technical Documentation**: this document.
 * **AI Statement of Intent**: section 3.
@@ -94,7 +94,7 @@ Materials: `M_City_Pattern` is a procedural material (bricks, stone blocks, tile
 
 ### 2.7 Current Status & Known Limitations
 
-* The mechanics are implemented and compile, but the **gameplay tuning has not been playtested yet** (a test checklist is in `Source/SandWalker/Parkour/TEST_SESSION_01.md`).
+* The mechanics are implemented and compile, but the **gameplay tuning has not been playtested yet** (a test checklist is in `Source/Momentum/Parkour/TEST_SESSION_01.md`).
 * No dedicated parkour animations yet (procedural poses).
 * No respawn, saving, sound, menus or character customization yet.
 * To make the C++ permanent after a code change, close the editor and run `RebuildAndOpen.bat`.
@@ -123,5 +123,5 @@ AI (Claude by Anthropic and Gemini by Google) was used only for **creating/setti
 * All map elements and layout adjustments on `Lvl_RuinedCity` were inspected directly in Unreal Editor to ensure playable paths, proper collision, and readable sightlines across all three zones (Old Plaza, Market Streets, Rooftops).
 * Animation references and suggestions were manually checked for compatibility with the project skeleton and the `Variant_Platforming` setup.
 * Any troubleshooting advice regarding mechanics or scoring was reviewed, adapted, and implemented manually in the C++ components and Blueprints rather than pasted blindly.
-* Gameplay tuning, physics thresholds, HUD readability, and progression gates (`AParkourGate`) are tested and adjusted in-engine using the checklist in `Source/SandWalker/Parkour/TEST_SESSION_01.md`.
+* Gameplay tuning, physics thresholds, HUD readability, and progression gates (`AParkourGate`) are tested and adjusted in-engine using the checklist in `Source/Momentum/Parkour/TEST_SESSION_01.md`.
 * Project builds and persistence are verified locally by closing the editor and running `RebuildAndOpen.bat`.
