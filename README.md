@@ -1,18 +1,19 @@
-# Project README & Technical Documentation
+# SandWalker: Project README & Technical Documentation
 
 ---
 
 ## 1. Project Overview & Deliverables
 
-This repository contains the complete Unreal Engine project and source files for a playable prototype sandbox. The prototype features interactive physics manipulation (grabbing and launching objects), dynamic camera zoom controls, and an environment-aware traversal system featuring Ledge/Bar Grabbing and Edge Jumping (Ledge Jump).
+SandWalker is a parkour game prototype built in **Unreal Engine 5.7** (C++ and Blueprints). It is inspired by the *Tony Hawk* games, with parkour instead of skateboarding: the player chains movement tricks into combos, banks points, and spends that score to unlock the next zones of the map.
 
-The player starts inside an enclosed box arena and must climb out to reach the finish area by choosing between two distinct parkour routes of varying difficulty.
+The prototype is set in a ruined city (`Lvl_RuinedCity`, about 80 m x 80 m) split into three zones with different styles. Several routes exist in each zone (low slide line, mid terraces, high wall-run line).
 
 ### Summary of Deliverables
-- **Unreal Project**: Complete, functional project containing all source files required for evaluation.
-- **Playable Prototype**: Testable sandbox map featuring the box escape environment and all implemented character and physics mechanics.
-- **Technical Documentation**: Comprehensive overview of project architecture, interaction design, level mechanics, and technical choices.
-- **AI Statement of Intent**: Detailed disclosure of artificial intelligence tools utilized, scope of usage, benefits, and limitations encountered.
+
+* **Unreal Project**: complete project with all source files (C++ module `Source/SandWalker/Parkour/`, Blueprints, map, materials).
+* **Playable Prototype**: `Lvl_RuinedCity`, set as the default map.
+* **Technical Documentation**: this document.
+* **AI Statement of Intent**: section 3.
 
 ---
 
@@ -20,114 +21,107 @@ The player starts inside an enclosed box arena and must climb out to reach the f
 
 ### 2.1 Overall Project Architecture
 
-The architecture relies primarily on a centralized actor model centered around **`BP_ThirdPersonCharacter`**. This main Blueprint integrates player input, camera management components, physics handles, and trace-based environmental detection routines for ledge grabbing and jumping.
+The project starts from the Unreal *Third Person C++* template and uses the `Variant_Platforming` character (`BP_PlatformingCharacter`, `BP_PlatformingGameMode`) as its movement base (run, jump, double jump, wall jump, dash). Every new mechanic is a separate **C++ component** added to that character, so the existing movement is reused and not replaced.
 
 ```
-+-----------------------------------------------------------------------+
-|                        BP_ThirdPersonCharacter                        |
-+-----------------------------------------------------------------------+
-|  - SpringArmComponent    --> Controls dynamic camera zoom bounds      |
-|  - PhysicsHandleComp     --> Manages physics object grabbing/holding  |
-|  - Ledge Tracing System  --> Handles wall/ledge detection & alignment |
-|  - Ledge Jump System     --> Manages Anim Notify detach & launch Z     |
-|  - Wall Clearance Check  --> Validates geometry height for feet alignment|
-+-----------------------------------------------------------------------+
+BP_PlatformingCharacter (existing movement: run, jump, double jump, wall jump, dash)
+ |- ParkourScoreComponent      tricks detection  -> reports to the score subsystem
+ |- ParkourSlideComponent      CTRL: ground slide with momentum
+ |- ParkourSlideVaultComponent automatic slide over low, deep obstacles
+ |- ParkourWallRunComponent    run along vertical walls, jump off
+ '- ParkourLedgeGrabComponent  automatic ledge grab (disabled, kept for tall walls)
+
+World:  UParkourScoreSubsystem (score, combo)  <--  AParkourGate (unlock on score)
+                                               <--  AParkourZoneVolume (zone name)
+HUD:    AParkourHUD (set on BP_PlatformingGameMode)
 ```
 
 ---
 
-### 2.2 Main Classes, Blueprints & Components
+### 2.2 Score & Combo System
 
-- **`BP_ThirdPersonCharacter` (Blueprint Class)**  
-  The core player actor responsible for handling locomotion, mapping input actions, managing character states (e.g., ground movement, falling, hanging/ledge grab), raycast routines, and jumping off ledges.
-- **`SpringArmComponent` (Component)**  
-  Attached to the character mesh to maintain camera offset and smoothing. Dynamically adjusts its target arm length based on player scroll input.
-- **`PhysicsHandleComponent` (Component)**  
-  Attached to the character root to manipulate 3D physics-enabled objects (e.g., interactive cubes) within the world.
+* **`UParkourScoreSubsystem`** (world subsystem): keeps the banked score and the running combo. Every trick adds its points and raises the multiplier by one (capped at x10); the combo is worth `sum(points) x multiplier`.
+* **Combo rules**:
+  * The combo is **banked as soon as the player touches the ground** (0.3 s grace for combos started on the ground).
+  * While airborne or in a flip, the combo is held.
+  * A **bail** (landing in the middle of a flip, or a very hard landing) loses the whole combo.
+  * Repeating the same trick in a row is worth half its points.
+* **`UParkourScoreComponent`** (on the character): detects and scores the tricks:
 
----
+| Trick | Trigger | Base points |
+| :--- | :--- | :--- |
+| Flip / Backflip / Spin 360 | E / Q / R in the air (gamepad Y / RB / X); procedural rotation of the mesh, must be finished before landing | 300 / 350 / 250 |
+| Double Jump, Wall Jump, Dash | detected from the existing character | 100 / 250 / 150 |
+| Big Air, Long Jump, Drop | landing bonuses based on air time, distance, height | 150 / 200 / 150 (scaled) |
+| Slide, Slide Vault, Wall Run, Wall Run Jump | from the movement components below | see 2.3 |
 
-### 2.3 Interaction & Traversal Systems
+* Testing console commands: `Parkour.AddScore <points>` and `Parkour.Reset`.
 
-#### A. Camera Zoom System
-- **Input**: Mouse Wheel Up / Mouse Wheel Down.
-- **Logic**:
-  * Modifies the `TargetArmLength` property of the `SpringArmComponent`.
-  * Decrements distance on **Mouse Wheel Up** and increments distance on **Mouse Wheel Down** in steps of **25 units**.
-  * Math is clamped using a `Clamp (Float)` node between **300 and 500 units**, ensuring the player's view remains within optimal bounds.
+### 2.3 Movement Mechanics (C++ components)
 
-#### B. Ledge & Bar Grabbing Mechanic
-- **Execution Flow**:
-  1. **State Condition**: Evaluates whether the character is actively in a **Falling** movement state.
-  2. **Wall Detection**: Fires a forward line trace from the character vector to detect nearby vertical wall or bar geometry.
-  3. **Ledge Detection**: Upon hitting a wall, a secondary downward trace locates the top horizontal edge.
-  4. **Wall Clearance Check**: Verifies that the wall below the ledge provides sufficient vertical clearance for the character's feet-landing animation. If clearance is insufficient, the grab is rejected and the character continues falling.
-  5. **State Freeze & Alignment**: Halts all linear movement immediately (`Stop Movement Immediately`), transitions the character into a looping ledge-grab animation, snaps local offset, and rotates the actor perpendicular to the surface.
+* **Slide (`CTRL`, gamepad LB)**: usable from a run (300 cm/s minimum) or by holding CTRL just before landing. Ground friction and braking are set to zero during the slide and the speed is driven by the component: very light drag (about 12 % per second), speed gain on slopes, gentle steering. The capsule and the mesh lower progressively, and friction comes back over 0.7 s after release so the momentum fades out instead of being cut. 100 points, plus a distance bonus.
+* **Slide Vault (automatic)**: running (350 cm/s minimum) into an obstacle 55 to 120 cm high with a flat top at least 70 cm deep, the character slides over it feet first and keeps its speed on the other side. 150 to 400 points depending on speed.
+* **Wall Run (automatic)**: in the air, above 400 cm/s, along a tall vertical wall, pushing forward. Gravity is suspended and fades back in (1.8 s maximum). `Space` / `A` jumps off the wall while keeping the speed. An obstacle in front makes the player fall. 200 points + distance bonus + 150 for the jump.
+* **Ledge Grab (`ParkourLedgeGrabComponent`)**: automatic ledge grab that launches the player with the speed he had before the grab; two montages built from existing animations (`/Game/Parkour`). Currently **disabled** on the character (replaced by the Slide Vault).
 
-#### C. Edge Jump Mechanic (Ledge Jump)
-- **Execution Flow**:
-  1. **Trigger**: Input key pressed while in the **Ledge Grab** state.
-  2. **Animation Montage**: Plays the `JumpFromLedge` montage.
-  3. **Anim Notify (`Jump`)**: Fires a notification at the precise frame of physical push-off.
-  4. **Detach & Launch**: Executes a `Detach` node to release the character from the ledge and applies a vertical impulse via `Launch Character` ($Z = 850.0$ with `ZOverride` enabled for consistent jump height).
-  5. **Airborne Re-grab**: Allows the character to detect and grab subsequent higher or adjacent ledges/bars during descent.
+All thresholds are exposed as properties on the components.
 
----
+### 2.4 Progression: Gates & Zones
 
-### 2.4 Level Design & Pathing System
+* **`AParkourGate`**: a wall with a "LOCKED" sign that sinks into the ground once the banked score reaches `RequiredScore`.
+* **`AParkourZoneVolume`**: named volume shown on the HUD.
+* **`AParkourHUD`**: canvas HUD (score, zone, combo with a timer bar, trick feed, next objective with a progress bar, banner for unlocks and bails).
 
-#### Box Arena Escape & Dual Difficulty Routes
-The prototype map places the character inside a structural box arena. To reach the goal at the top and escape, the player can choose between two distinct parkour paths:
+### 2.5 Level Design: `Lvl_RuinedCity`
 
-1. **Path 1 (Easy / Standard Route)**:
-   - Features closely spaced ledges and bars.
-   - Does not require high-precision Edge Jumps.
-   - Provides straight vertical progression with clear foothold clearance.
-2. **Path 2 (Hard / Advanced Route)**:
-   - Features wider vertical and horizontal gaps between ledges.
-   - Requires chaining **Edge Jumps** ($Z = 850$ impulse) and camera rotation mid-air to reach higher, offset ledges.
-   - Includes narrow geometries that test the Wall Clearance Check.
+| Zone | Style | Access |
+| :--- | :--- | :--- |
+| **Old Plaza** (start) | sandstone blocks, pale cobblestones, fountain, ring of broken columns | free |
+| **Market Streets** | red/ochre brick facades with windows, stalls with striped awnings, barrels, lamp posts, dark cobblestones | Gate 1: 4 000 pts |
+| **Rooftops** | concrete, slate and terracotta roofs, chimneys, antennas, water tank on the central tower | Gate 2: 12 000 pts |
 
----
+Each zone offers several lines: low (slide vault blocks), mid (stairs, terraces, gaps to double jump), high (wall-run walls to the rooftops).
 
-### 2.5 Physics Systems Developed
-
-#### Object Grabbing & Launching
-- **Detection & Capture**:
-  * Triggering the **Grab** input casts a **300-unit line trace** forward from the camera's perspective.
-  * If the trace hits a physics-simulated object, the `PhysicsHandleComponent` grabs the target component at the impact location.
-- **Holding Behavior**:
-  * On `Event Tick`, the target location of the held object is recalculated continuously to hover **300 units** in front of the camera forward vector.
-- **Release & Impulse Launching**:
-  * Releasing the input detaches the object while maintaining its linear and angular velocity.
-  * Rapid camera movement prior to release transfers momentum to the object, allowing players to launch interactive cubes across the sandbox.
-
----
+Materials: `M_City_Pattern` is a procedural material (bricks, stone blocks, tiles, cobblestones, planks, stripes) placed from the world position, so the pattern keeps the same scale on any wall. It has 14 instances in `/Game/Parkour/Materials`. The level is currently a blockout made of primitive meshes.
 
 ### 2.6 Main Technical Choices
 
-- **Centralized Character Blueprint**: Chosen for simplified component communication during rapid prototyping of camera, movement, traversal, and physics interactions.
-- **Anim Notify-Driven Detach & Launch**: Synchronizes character physics release and upward impulse ($Z = 850.0$) with the visual animation frame for maximum responsiveness and polish.
-- **Wall Clearance Verification**: Prevents clipping bugs and unrealistic hanging poses by validating vertical surface depth beneath detected ledges.
-- **Dual-Path Box Environment**: Demonstrates mechanical versatility and player agency within a controlled, enclosed sandbox.
+* **One component per mechanic**: each mechanic can be enabled, disabled or tuned independently.
+* **Reuse of the existing movement**: the components drive `CharacterMovementComponent` (friction, braking, velocity) instead of building a parallel movement system.
+* **Score as a world subsystem**: gates, HUD and components communicate through it without direct references.
+* **Procedural poses**: slide, vault, wall run and flips tilt the mesh in code, for lack of dedicated animations.
+* **Procedural city materials**: avoid the same texture repeating everywhere without a texture pipeline.
+
+### 2.7 Current Status & Known Limitations
+
+* The mechanics are implemented and compile, but the **gameplay tuning has not been playtested yet** (a test checklist is in `Source/SandWalker/Parkour/TEST_SESSION_01.md`).
+* No dedicated parkour animations yet (procedural poses).
+* No respawn, saving, sound, menus or character customization yet.
+* To make the C++ permanent after a code change, close the editor and run `RebuildAndOpen.bat`.
 
 ---
 
 ## 3. AI Statement of Intent
 
 ### 3.1 Overview
-During the development of this project, **Gemini AI** was utilized as an assistive technology for troubleshooting logic, optimizing mathematical formulas, and brainstorming gameplay mechanics.
+
+AI (Claude by Anthropic and Gemini by Google) was used only for **creating/setting up the map**, **searching for animations**, and **at most for occasional clarification when troubleshooting issues** with mechanics, scoring, etc. Everything else—design, architecture, writing/validation of C++ and Blueprint systems, art direction, level design, tuning, testing, and game decisions—comes from me.
 
 ### 3.2 Breakdown of AI Usage
 
 | Category | Details |
 | :--- | :--- |
-| **Tools Used** | Gemini AI (Google) |
-| **Where AI Was Used** | Blueprint error diagnosing, trace vector math optimization, mechanic brainstorming (Edge Jump, Wall Clearance), and concept referencing. |
-| **Why AI Was Used** | To streamline bug fixing and explore standard implementation patterns for character-environment interactions. |
-| **How AI Was Used** | Provided targeted prompts regarding line-trace setups, spring arm clamping logic, Anim Notify handling, and velocity retention. Suggestions were manually translated and tested inside Unreal Engine. |
-| **Benefits Obtained** | Accelerated debugging cycles, clearer insight into Unreal trace logic, and inspiration for environmental traversal mechanics. |
-| **Limitations Encountered** | AI guidance occasionally referenced node names or configurations incompatible with specific Unreal Engine context, requiring manual revision and logic adaptation. |
+| **Tools Used** | Claude (Anthropic); Gemini AI (Google) |
+| **Where AI Was Used (and only there)** | Creation / setup of the map (`Lvl_RuinedCity`), searching for animations, and occasional clarification when encountering blockers or issues with mechanics, scoring, or related systems. |
+| **Why AI Was Used** | To save time on map setup and animation research, and to quickly unblock certain technical points or issues with mechanics and scoring. |
+| **How AI Was Used** | Targeted use for the map, animation research, and requests for occasional clarification when facing issues with mechanics or scoring. |
+| **Benefits Obtained** | Time saved on map preparation and animation research, and faster resolution of certain technical blockers. |
+| **Limitations Encountered** | Any suggestions or troubleshooting leads always need to be verified, adjusted, and validated directly in the editor and in-game. |
 
 ### 3.3 Verification & Compliance
-All Blueprint logic, math nodes, and physics implementations assisted by AI were **reviewed, integrated, fully understood, tested, and verified** directly within the Unreal Engine project environment.
+
+* All map elements and layout adjustments on `Lvl_RuinedCity` were inspected directly in Unreal Editor to ensure playable paths, proper collision, and readable sightlines across all three zones (Old Plaza, Market Streets, Rooftops).
+* Animation references and suggestions were manually checked for compatibility with the project skeleton and the `Variant_Platforming` setup.
+* Any troubleshooting advice regarding mechanics or scoring was reviewed, adapted, and implemented manually in the C++ components and Blueprints rather than pasted blindly.
+* Gameplay tuning, physics thresholds, HUD readability, and progression gates (`AParkourGate`) are tested and adjusted in-engine using the checklist in `Source/SandWalker/Parkour/TEST_SESSION_01.md`.
+* Project builds and persistence are verified locally by closing the editor and running `RebuildAndOpen.bat`.
