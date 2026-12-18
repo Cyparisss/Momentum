@@ -40,14 +40,19 @@ private:
 	TWeakObjectPtr<APlayerController> PC;
 
 	// brushes (kept alive here, widgets only point to them)
-	FSlateRoundedBoxBrush PanelBrush   = ParkourUI::Rounded(ParkourUI::ColPanel(), 10.f, FLinearColor(1.f, 1.f, 1.f, 0.07f), 1.f);
-	FSlateRoundedBoxBrush FeedBrush    = ParkourUI::Rounded(ParkourUI::ColPanelHi(), 7.f);
-	FSlateRoundedBoxBrush AccentBrush  = ParkourUI::Rounded(ParkourUI::ColAccent(), 3.f);
-	FSlateRoundedBoxBrush BadgeBrush   = ParkourUI::Rounded(ParkourUI::ColAccent(), 7.f);
-	FSlateRoundedBoxBrush BarBgBrush   = ParkourUI::Rounded(FLinearColor(0.f, 0.f, 0.f, 0.55f), 6.f);
-	FSlateRoundedBoxBrush BarFillBrush = ParkourUI::Rounded(FLinearColor::White, 6.f);
-	FSlateRoundedBoxBrush DotBrush     = ParkourUI::Rounded(FLinearColor::White, 5.f);
-	FSlateRoundedBoxBrush KeycapBrush  = ParkourUI::Rounded(FLinearColor(0.10f, 0.11f, 0.13f, 0.92f), 6.f, FLinearColor(1.f, 1.f, 1.f, 0.30f), 1.f);
+	FSlateRoundedBoxBrush PanelBrush   = ParkourSport::Flat(ParkourSport::Paper(), ParkourSport::Ink(), 4.f, 3.f);
+	FSlateRoundedBoxBrush FeedBrush    = ParkourSport::Flat(ParkourSport::Ink(), ParkourSport::White(), 2.f, 2.f);
+	FSlateRoundedBoxBrush AccentBrush  = ParkourSport::Flat(ParkourSport::Highlighter(), ParkourSport::Ink(), 0.f, 0.f);
+	FSlateRoundedBoxBrush BadgeBrush   = ParkourSport::Flat(ParkourSport::Highlighter(), ParkourSport::Ink(), 3.f, 2.f);
+	FSlateRoundedBoxBrush BarBgBrush   = ParkourSport::Flat(ParkourSport::PaperDark(), ParkourSport::Ink(), 3.f, 2.f);
+	FSlateRoundedBoxBrush BarFillBrush = ParkourSport::Flat(FLinearColor::White, ParkourSport::Ink(), 3.f, 2.f);
+	FSlateRoundedBoxBrush DotBrush     = ParkourSport::Flat(ParkourSport::Hot(), ParkourSport::Ink(), 2.f, 5.f);
+	FSlateRoundedBoxBrush KeycapBrush  = ParkourSport::Flat(ParkourSport::Paper(), ParkourSport::Ink(), 3.f, 3.f);
+	FSlateColorBrush ShadowBrush       = FSlateColorBrush(ParkourSport::Ink());
+
+	// hand-made card: hard ink shadow + a slight tilt
+	TSharedRef<SWidget> Card(TSharedRef<SWidget> Content, float Degrees, float Shadow = 6.f) const;
+	TSharedRef<SWidget> Tilt(TSharedRef<SWidget> Content, float Degrees) const;
 
 	// animation state
 	float DisplayedScore = 0.f;

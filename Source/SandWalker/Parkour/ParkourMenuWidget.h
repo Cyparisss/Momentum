@@ -1,12 +1,15 @@
-// Main menu / pause menu + settings (graphics, controls), built with Slate.
+// Main menu / pause menu + settings (graphics, audio, controls), built with Slate. sporty look.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
 #include "Input/Reply.h"
+#include "Framework/SlateDelegates.h"
+#include "Styling/SlateTypes.h"
 #include "ParkourUIStyle.h"
 #include "ParkourSettings.h"
+#include "ParkourAudio.h"
 
 class APlayerController;
 class SWidget;
@@ -44,19 +47,25 @@ private:
 	enum class EPage : uint8 { Main, Settings };
 
 	UParkourSettings* GetSettings() const;
+	void PlayUI(const TCHAR* Name, float Volume = 1.f) const;
 
 	// page builders
 	TSharedRef<SWidget> BuildMainPanel();
 	TSharedRef<SWidget> BuildSettingsPanel();
 	TSharedRef<SWidget> BuildGraphicsTab();
+	TSharedRef<SWidget> BuildAudioTab();
 	TSharedRef<SWidget> BuildControlsTab();
 
 	// small building blocks
-	TSharedRef<SWidget> MakeMenuButton(const FText& Label, FOnClicked OnClicked);
-	TSharedRef<SWidget> MakeFooterButton(const FText& Label, FOnClicked OnClicked);
+	TSharedRef<SWidget> Tilt(TSharedRef<SWidget> Content, float Degrees) const;
+	TSharedRef<SWidget> Shadowed(TSharedRef<SWidget> Content, const FLinearColor& ShadowColor, float Offset) const;
+	TSharedRef<SWidget> MakeMenuButton(const FText& Label, FOnClicked OnClicked, int32 ColorIndex);
+	TSharedRef<SWidget> MakeFooterButton(const FText& Label, FOnClicked OnClicked, int32 ColorIndex);
 	TSharedRef<SWidget> MakeTab(const FText& Label, int32 TabIndex);
-	TSharedRef<SWidget> MakeRow(const FText& Label, TSharedRef<SWidget> Control);
+	TSharedRef<SWidget> MakeRow(const FText& Label, TSharedRef<SWidget> Control, int32 ColorIndex = 1);
 	TSharedRef<SWidget> MakeCycler(TFunction<FText()> GetText, TFunction<void(int32)> Step);
+	TSharedRef<SWidget> MakeSlider(TFunction<float()> GetNormalized, TFunction<void(float)> SetNormalized, TFunction<void()> OnEnd, TFunction<FText()> GetLabel, float Width = 330.f);
+	TSharedRef<SWidget> MakeVolumeRow(const FText& Label, float ParkourAudio::FLevels::* Member, const TCHAR* PreviewSound, int32 ColorIndex);
 
 	// actions
 	FReply HandlePlay();
@@ -66,6 +75,7 @@ private:
 	FReply HandleOpenSettings();
 	FReply HandleBack();
 	FReply HandleResetControls();
+	FReply HandleResetAudio();
 	void OnKeyPicked(EParkourAction Action, FKey Key);
 
 	EParkourMenuMode Mode = EParkourMenuMode::MainMenu;
@@ -75,17 +85,17 @@ private:
 	EPage Page = EPage::Main;
 	int32 ActiveTab = 0;
 	float FadeIn = 0.f;
+	float BlinkTime = 0.f;
 	FText ConflictMessage;
 	float ConflictTimer = 0.f;
 	TArray<FIntPoint> Resolutions;
 
 	// brushes and styles
 	FSlateColorBrush FullBrush = FSlateColorBrush(FLinearColor::White);
-	FSlateRoundedBoxBrush PanelBrush = ParkourUI::Rounded(FLinearColor(0.045f, 0.05f, 0.058f, 0.95f), 14.f, FLinearColor(1.f, 1.f, 1.f, 0.08f), 1.f);
-	FSlateRoundedBoxBrush RowBrush = ParkourUI::Rounded(FLinearColor(1.f, 1.f, 1.f, 0.045f), 8.f);
-	FSlateRoundedBoxBrush AccentBrush = ParkourUI::Rounded(ParkourUI::ColAccent(), 2.f);
-	FButtonStyle MenuButtonStyle;
-	FButtonStyle FooterButtonStyle;
+	FSlateRoundedBoxBrush PanelBrush = ParkourSport::Flat(ParkourSport::Paper(), ParkourSport::Ink(), 4.f, 3.f);
+	FSlateRoundedBoxBrush RowBrush = ParkourSport::Flat(FLinearColor(0.f, 0.f, 0.f, 0.f));
+	FSlateRoundedBoxBrush PillBrush = ParkourSport::Flat(ParkourSport::Highlighter(), ParkourSport::Ink(), 3.f, 2.f);
+	TArray<FButtonStyle> ColorButtonStyles; // 0 list item, 1 footer, 2 accent
 	FButtonStyle TabButtonStyle;
 	FButtonStyle ArrowButtonStyle;
 	FButtonStyle KeyButtonStyle;

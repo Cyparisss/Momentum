@@ -8,7 +8,9 @@
 #include "Widgets/SOverlay.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/Text/STextBlock.h"
+#include "Rendering/SlateRenderTransform.h"
 
 #define PK_TEXT(Str) FText::FromString(TEXT(Str))
 
@@ -75,28 +77,55 @@ void SParkourHUD::Construct(const FArguments& InArgs)
 	];
 }
 
+// ---------------------------------------------------------------- helpers
+
+TSharedRef<SWidget> SParkourHUD::Tilt(TSharedRef<SWidget> Content, float Degrees) const
+{
+	return SNew(SBox)
+		.RenderTransform(FSlateRenderTransform(FQuat2D(FMath::DegreesToRadians(Degrees))))
+		.RenderTransformPivot(FVector2D(0.5, 0.5))
+		[
+			Content
+		];
+}
+
+TSharedRef<SWidget> SParkourHUD::Card(TSharedRef<SWidget> Content, float Degrees, float Shadow) const
+{
+	TSharedRef<SWidget> Shadowed = SNew(SOverlay)
+		+ SOverlay::Slot().Padding(FMargin(Shadow, Shadow, 0.f, 0.f))
+		[
+			SNew(SBorder).BorderImage(&ShadowBrush)
+		]
+		+ SOverlay::Slot().Padding(FMargin(0.f, 0.f, Shadow, Shadow))
+		[
+			Content
+		];
+	return Tilt(Shadowed, Degrees);
+}
+
 // ---------------------------------------------------------------- score + zone
 
 TSharedRef<SWidget> SParkourHUD::BuildScorePanel()
 {
-	return SNew(SBorder)
+	return Card(
+		SNew(SBorder)
 		.BorderImage(&PanelBrush)
 		.Padding(FMargin(0.f))
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SBox).WidthOverride(6.f)
+				SNew(SBox).WidthOverride(14.f)
 				[
 					SNew(SBorder).BorderImage(&AccentBrush)
 				]
 			]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(20.f, 12.f, 34.f, 14.f))
+			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(18.f, 10.f, 34.f, 12.f))
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-					SNew(STextBlock).Text(PK_TEXT("SCORE")).Font(ParkourUI::Font(15)).ColorAndOpacity(FSlateColor(ParkourUI::ColMuted()))
+					SNew(STextBlock).Text(PK_TEXT("SCORE")).Font(ParkourSport::Marker(18)).ColorAndOpacity(FSlateColor(ParkourSport::Pencil()))
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
@@ -104,15 +133,13 @@ TSharedRef<SWidget> SParkourHUD::BuildScorePanel()
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this]() { return FText::AsNumber(FMath::RoundToInt(DisplayedScore)); })
-						.Font(ParkourUI::Font(60))
-						.ColorAndOpacity(FSlateColor(ParkourUI::ColText()))
-						.ShadowOffset(FVector2D(0.f, 2.f))
-						.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.6f))
+						.Font(ParkourSport::Marker(62))
+						.ColorAndOpacity(FSlateColor(ParkourSport::Ink()))
 						.RenderTransformPivot(FVector2D(0.f, 0.5f))
 						.RenderTransform_Lambda([this]() { return TOptional<FSlateRenderTransform>(PunchTransform(1.f + 0.16f * ScorePunch)); })
 					]
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))
+				+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 2.f, 0.f, 0.f))
 				[
 					SNew(SHorizontalBox)
 					.Visibility_Lambda([this]()
@@ -122,9 +149,9 @@ TSharedRef<SWidget> SParkourHUD::BuildScorePanel()
 					})
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))
 					[
-						SNew(SBox).WidthOverride(10.f).HeightOverride(10.f)
+						SNew(SBox).WidthOverride(14.f).HeightOverride(14.f)
 						[
-							SNew(SBorder).BorderImage(&DotBrush).BorderBackgroundColor(ParkourUI::ColCyan())
+							SNew(SBorder).BorderImage(&DotBrush)
 						]
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
@@ -135,12 +162,13 @@ TSharedRef<SWidget> SParkourHUD::BuildScorePanel()
 							const UParkourScoreSubsystem* S = GetSub();
 							return S ? FText::FromString(S->GetCurrentZoneName().ToUpper()) : FText::GetEmpty();
 						})
-						.Font(ParkourUI::Font(20))
-						.ColorAndOpacity(FSlateColor(ParkourUI::ColCyan()))
+						.Font(ParkourSport::Marker(22))
+						.ColorAndOpacity(FSlateColor(ParkourSport::Hot()))
 					]
 				]
 			]
-		];
+		],
+		-1.2f, 8.f);
 }
 
 // ---------------------------------------------------------------- combo
@@ -150,16 +178,17 @@ TSharedRef<SWidget> SParkourHUD::BuildComboPanel()
 	const float InnerWidth = 320.f;
 
 	return SNew(SBox)
-		.WidthOverride(InnerWidth + 44.f)
+		.WidthOverride(InnerWidth + 52.f)
 		.Visibility_Lambda([this]()
 		{
 			const UParkourScoreSubsystem* S = GetSub();
 			return (S && S->GetComboTrickCount() > 0) ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 		})
 		[
+			Card(
 			SNew(SBorder)
 			.BorderImage(&PanelBrush)
-			.Padding(FMargin(22.f, 14.f, 22.f, 16.f))
+			.Padding(FMargin(22.f, 12.f, 22.f, 16.f))
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
@@ -167,21 +196,23 @@ TSharedRef<SWidget> SParkourHUD::BuildComboPanel()
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 					[
-						SNew(STextBlock).Text(PK_TEXT("COMBO")).Font(ParkourUI::Font(15)).ColorAndOpacity(FSlateColor(ParkourUI::ColMuted()))
+						SNew(STextBlock).Text(PK_TEXT("COMBO")).Font(ParkourSport::Marker(18)).ColorAndOpacity(FSlateColor(ParkourSport::Pencil()))
 					]
 					+ SHorizontalBox::Slot().AutoWidth()
 					[
-						SNew(SBorder).BorderImage(&BadgeBrush).Padding(FMargin(12.f, 1.f, 12.f, 2.f))
-						[
-							SNew(STextBlock)
-							.Text_Lambda([this]()
-							{
-								const UParkourScoreSubsystem* S = GetSub();
-								return S ? FText::FromString(FString::Printf(TEXT("x%d"), S->GetComboMultiplier())) : FText::GetEmpty();
-							})
-							.Font(ParkourUI::Font(26))
-							.ColorAndOpacity(FSlateColor(ParkourUI::ColAccentDark()))
-						]
+						Tilt(
+							SNew(SBorder).BorderImage(&BadgeBrush).Padding(FMargin(12.f, 2.f, 12.f, 1.f))
+							[
+								SNew(STextBlock)
+								.Text_Lambda([this]()
+								{
+									const UParkourScoreSubsystem* S = GetSub();
+									return S ? FText::FromString(FString::Printf(TEXT("x%d"), S->GetComboMultiplier())) : FText::GetEmpty();
+								})
+								.Font(ParkourSport::Marker(30))
+								.ColorAndOpacity(FSlateColor(ParkourSport::Ink()))
+							],
+							4.f)
 					]
 				]
 				+ SVerticalBox::Slot().AutoHeight()
@@ -192,10 +223,8 @@ TSharedRef<SWidget> SParkourHUD::BuildComboPanel()
 						const UParkourScoreSubsystem* S = GetSub();
 						return S ? FText::AsNumber(static_cast<int32>(S->GetComboScore())) : FText::GetEmpty();
 					})
-					.Font(ParkourUI::Font(54))
-					.ColorAndOpacity(FSlateColor(ParkourUI::ColAccent()))
-					.ShadowOffset(FVector2D(0.f, 2.f))
-					.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.6f))
+					.Font(ParkourSport::Marker(58))
+					.ColorAndOpacity(FSlateColor(ParkourSport::Hot()))
 					.RenderTransformPivot(FVector2D(0.f, 0.5f))
 					.RenderTransform_Lambda([this]() { return TOptional<FSlateRenderTransform>(PunchTransform(1.f + 0.14f * ComboPunch)); })
 				]
@@ -207,23 +236,23 @@ TSharedRef<SWidget> SParkourHUD::BuildComboPanel()
 						const UParkourScoreSubsystem* S = GetSub();
 						return S ? FText::FromString(FString::Printf(TEXT("%s  x  %d"), *FText::AsNumber(static_cast<int32>(S->GetComboBase())).ToString(), S->GetComboMultiplier())) : FText::GetEmpty();
 					})
-					.Font(ParkourUI::Font(19, false))
-					.ColorAndOpacity(FSlateColor(ParkourUI::ColMuted()))
+					.Font(ParkourSport::Marker(20))
+					.ColorAndOpacity(FSlateColor(ParkourSport::Pencil()))
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 12.f, 0.f, 0.f))
+				+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 10.f, 0.f, 0.f))
 				[
-					// timer bar: full + blue while in the air, shrinking + amber on the ground
+					// timer bar: full + blue while in the air, shrinking + red on the ground
 					SNew(SOverlay)
 					+ SOverlay::Slot()
 					[
-						SNew(SBox).HeightOverride(8.f)
+						SNew(SBox).HeightOverride(16.f)
 						[
 							SNew(SBorder).BorderImage(&BarBgBrush)
 						]
 					]
 					+ SOverlay::Slot().HAlign(HAlign_Left)
 					[
-						SNew(SBox).HeightOverride(8.f)
+						SNew(SBox).HeightOverride(16.f)
 						.WidthOverride_Lambda([this, InnerWidth]() -> FOptionalSize
 						{
 							const UParkourScoreSubsystem* S = GetSub();
@@ -232,19 +261,20 @@ TSharedRef<SWidget> SParkourHUD::BuildComboPanel()
 							{
 								Ratio = S->IsComboHeld() ? 1.f : FMath::Clamp(S->GetComboTimeRemaining() / FMath::Max(S->ComboTimeout, 0.01f), 0.f, 1.f);
 							}
-							return FOptionalSize(FMath::Max(1.f, InnerWidth * Ratio));
+							return FOptionalSize(FMath::Max(8.f, InnerWidth * Ratio));
 						})
 						[
 							SNew(SBorder).BorderImage(&BarFillBrush)
 							.BorderBackgroundColor_Lambda([this]()
 							{
 								const UParkourScoreSubsystem* S = GetSub();
-								return FSlateColor((S && S->IsComboHeld()) ? FLinearColor(0.30f, 0.70f, 1.f, 1.f) : ParkourUI::ColAccent());
+								return FSlateColor((S && S->IsComboHeld()) ? ParkourSport::Blue() : ParkourSport::Hot());
 							})
 						]
 					]
 				]
-			]
+			],
+			1.0f, 8.f)
 		];
 }
 
@@ -255,17 +285,19 @@ TSharedRef<SWidget> SParkourHUD::BuildFeed()
 	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	for (int32 i = 0; i < FeedRows; ++i)
 	{
-		Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))
+		Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 5.f, 0.f, 0.f))
 		[
-			SAssignNew(FeedRowWidgets[i], SBorder)
-			.BorderImage(&FeedBrush)
-			.Padding(FMargin(14.f, 4.f, 18.f, 5.f))
-			.Visibility(EVisibility::Collapsed)
-			[
-				SAssignNew(FeedTexts[i], STextBlock)
-				.Text(FText::GetEmpty())
-				.Font(ParkourUI::Font(21))
-			]
+			Tilt(
+				SAssignNew(FeedRowWidgets[i], SBorder)
+				.BorderImage(&FeedBrush)
+				.Padding(FMargin(14.f, 3.f, 18.f, 4.f))
+				.Visibility(EVisibility::Collapsed)
+				[
+					SAssignNew(FeedTexts[i], STextBlock)
+					.Text(FText::GetEmpty())
+					.Font(ParkourSport::Marker(22))
+				],
+				(i % 2 == 0) ? -1.1f : 0.9f)
 		];
 	}
 	return Box;
@@ -275,7 +307,8 @@ TSharedRef<SWidget> SParkourHUD::BuildFeed()
 
 TSharedRef<SWidget> SParkourHUD::BuildBanner()
 {
-	return SAssignNew(BannerText, STextBlock)
+	return Tilt(
+		SAssignNew(BannerText, STextBlock)
 		.Visibility_Lambda([this]()
 		{
 			const UParkourScoreSubsystem* S = GetSub();
@@ -286,7 +319,7 @@ TSharedRef<SWidget> SParkourHUD::BuildBanner()
 			const UParkourScoreSubsystem* S = GetSub();
 			return S ? FText::FromString(S->GetBannerText().ToUpper()) : FText::GetEmpty();
 		})
-		.Font(ParkourUI::Font(76))
+		.Font(ParkourSport::MarkerOutlined(80, ParkourSport::Ink(), 9))
 		.ColorAndOpacity_Lambda([this]()
 		{
 			const UParkourScoreSubsystem* S = GetSub();
@@ -294,30 +327,41 @@ TSharedRef<SWidget> SParkourHUD::BuildBanner()
 			C.A = 1.f;
 			return FSlateColor(C);
 		})
-		.ShadowOffset(FVector2D(0.f, 4.f))
-		.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.7f))
 		.RenderTransformPivot(FVector2D(0.5f, 0.5f))
-		.RenderTransform_Lambda([this]() { return TOptional<FSlateRenderTransform>(PunchTransform(1.f + 0.35f * FMath::Max(0.f, 1.f - BannerAge / 0.25f))); });
+		.RenderTransform_Lambda([this]() { return TOptional<FSlateRenderTransform>(PunchTransform(1.f + 0.35f * FMath::Max(0.f, 1.f - BannerAge / 0.25f))); }),
+		-2.5f);
 }
 
 // ---------------------------------------------------------------- next objective
 
 TSharedRef<SWidget> SParkourHUD::BuildObjective()
 {
-	const float BarWidth = 560.f;
+	// The card grows with its content (long zone names, big scores); the bar stretches to the card width.
+	auto GetRatio = [this]() -> float
+	{
+		int32 Required = 0;
+		FString Name;
+		const UParkourScoreSubsystem* S = GetSub();
+		if (S && S->GetNextGate(Required, Name))
+		{
+			return FMath::Clamp(static_cast<float>(S->GetBankedScore()) / FMath::Max(1, Required), 0.f, 1.f);
+		}
+		return 0.f;
+	};
 
 	return SNew(SBox)
-		.WidthOverride(BarWidth + 56.f)
+		.MinDesiredWidth(640.f)
 		[
+			Card(
 			SNew(SBorder)
 			.BorderImage(&PanelBrush)
-			.Padding(FMargin(28.f, 12.f, 28.f, 16.f))
+			.Padding(FMargin(28.f, 10.f, 28.f, 16.f))
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
 				[
 					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 12.f, 0.f))
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 14.f, 0.f))
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this]()
@@ -327,10 +371,10 @@ TSharedRef<SWidget> SParkourHUD::BuildObjective()
 							const UParkourScoreSubsystem* S = GetSub();
 							return (S && S->GetNextGate(Required, Name)) ? PK_TEXT("NEXT ZONE") : PK_TEXT("ALL ZONES UNLOCKED");
 						})
-						.Font(ParkourUI::Font(15))
-						.ColorAndOpacity(FSlateColor(ParkourUI::ColMuted()))
+						.Font(ParkourSport::Marker(18))
+						.ColorAndOpacity(FSlateColor(ParkourSport::Pencil()))
 					]
-					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this]()
@@ -340,8 +384,12 @@ TSharedRef<SWidget> SParkourHUD::BuildObjective()
 							const UParkourScoreSubsystem* S = GetSub();
 							return (S && S->GetNextGate(Required, Name)) ? FText::FromString(Name.ToUpper()) : FText::GetEmpty();
 						})
-						.Font(ParkourUI::Font(24))
-						.ColorAndOpacity(FSlateColor(ParkourUI::ColText()))
+						.Font(ParkourSport::Marker(26))
+						.ColorAndOpacity(FSlateColor(ParkourSport::Ink()))
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.f)
+					[
+						SNew(SSpacer).Size(FVector2D(24.f, 1.f))
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 					[
@@ -357,13 +405,13 @@ TSharedRef<SWidget> SParkourHUD::BuildObjective()
 							}
 							return FText::GetEmpty();
 						})
-						.Font(ParkourUI::Font(22, false))
-						.ColorAndOpacity(FSlateColor(ParkourUI::ColAccent()))
+						.Font(ParkourSport::Marker(24))
+						.ColorAndOpacity(FSlateColor(ParkourSport::Hot()))
 					]
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 10.f, 0.f, 0.f))
+				+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 8.f, 0.f, 0.f))
 				[
-					SNew(SOverlay)
+					SNew(SBox).HeightOverride(18.f)
 					.Visibility_Lambda([this]()
 					{
 						int32 Required = 0;
@@ -371,34 +419,28 @@ TSharedRef<SWidget> SParkourHUD::BuildObjective()
 						const UParkourScoreSubsystem* S = GetSub();
 						return (S && S->GetNextGate(Required, Name)) ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 					})
-					+ SOverlay::Slot()
 					[
-						SNew(SBox).HeightOverride(12.f)
+						SNew(SOverlay)
+						+ SOverlay::Slot()
 						[
 							SNew(SBorder).BorderImage(&BarBgBrush)
 						]
-					]
-					+ SOverlay::Slot().HAlign(HAlign_Left)
-					[
-						SNew(SBox).HeightOverride(12.f)
-						.WidthOverride_Lambda([this, BarWidth]() -> FOptionalSize
-						{
-							int32 Required = 0;
-							FString Name;
-							const UParkourScoreSubsystem* S = GetSub();
-							float Ratio = 0.f;
-							if (S && S->GetNextGate(Required, Name))
-							{
-								Ratio = FMath::Clamp(static_cast<float>(S->GetBankedScore()) / FMath::Max(1, Required), 0.f, 1.f);
-							}
-							return FOptionalSize(FMath::Max(1.f, BarWidth * Ratio));
-						})
+						+ SOverlay::Slot()
 						[
-							SNew(SBorder).BorderImage(&BarFillBrush).BorderBackgroundColor(ParkourUI::ColAccent())
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(TAttribute<float>::CreateLambda([GetRatio]() { return FMath::Max(0.02f, GetRatio()); }))
+							[
+								SNew(SBorder).BorderImage(&BarFillBrush).BorderBackgroundColor(ParkourSport::Highlighter())
+							]
+							+ SHorizontalBox::Slot().FillWidth(TAttribute<float>::CreateLambda([GetRatio]() { return FMath::Max(0.0001f, 1.f - FMath::Max(0.02f, GetRatio())); }))
+							[
+								SNew(SSpacer)
+							]
 						]
 					]
 				]
-			]
+			],
+			-0.8f, 8.f)
 		];
 }
 
@@ -406,33 +448,34 @@ TSharedRef<SWidget> SParkourHUD::BuildObjective()
 
 TSharedRef<SWidget> SParkourHUD::BuildSpeed()
 {
-	const float BarWidth = 150.f;
+	const float BarWidth = 160.f;
 
-	return SNew(SBorder)
+	return Card(
+		SNew(SBorder)
 		.BorderImage(&PanelBrush)
-		.Padding(FMargin(20.f, 10.f, 24.f, 14.f))
+		.Padding(FMargin(20.f, 8.f, 24.f, 14.f))
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()
 			[
-				SNew(STextBlock).Text(PK_TEXT("SPEED")).Font(ParkourUI::Font(13)).ColorAndOpacity(FSlateColor(ParkourUI::ColMuted()))
+				SNew(STextBlock).Text(PK_TEXT("SPEED")).Font(ParkourSport::Marker(16)).ColorAndOpacity(FSlateColor(ParkourSport::Pencil()))
 			]
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)
 				[
-					SNew(SBox).MinDesiredWidth(64.f)
+					SNew(SBox).MinDesiredWidth(70.f)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this]() { return FText::AsNumber(FMath::RoundToInt(Speed / 100.f)); })
-						.Font(ParkourUI::Font(40))
-						.ColorAndOpacity(FSlateColor(ParkourUI::ColText()))
+						.Font(ParkourSport::Marker(44))
+						.ColorAndOpacity(FSlateColor(ParkourSport::Ink()))
 					]
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom).Padding(FMargin(4.f, 0.f, 0.f, 8.f))
 				[
-					SNew(STextBlock).Text(PK_TEXT("m/s")).Font(ParkourUI::Font(15, false)).ColorAndOpacity(FSlateColor(ParkourUI::ColMuted()))
+					SNew(STextBlock).Text(PK_TEXT("m/s")).Font(ParkourSport::Marker(17)).ColorAndOpacity(FSlateColor(ParkourSport::Pencil()))
 				]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))
@@ -440,24 +483,25 @@ TSharedRef<SWidget> SParkourHUD::BuildSpeed()
 				SNew(SOverlay)
 				+ SOverlay::Slot()
 				[
-					SNew(SBox).HeightOverride(6.f).WidthOverride(BarWidth)
+					SNew(SBox).HeightOverride(14.f).WidthOverride(BarWidth)
 					[
 						SNew(SBorder).BorderImage(&BarBgBrush)
 					]
 				]
 				+ SOverlay::Slot().HAlign(HAlign_Left)
 				[
-					SNew(SBox).HeightOverride(6.f)
+					SNew(SBox).HeightOverride(14.f)
 					.WidthOverride_Lambda([this, BarWidth]() -> FOptionalSize
 					{
-						return FOptionalSize(FMath::Max(1.f, BarWidth * FMath::Clamp(Speed / 1800.f, 0.f, 1.f)));
+						return FOptionalSize(FMath::Max(8.f, BarWidth * FMath::Clamp(Speed / 1800.f, 0.f, 1.f)));
 					})
 					[
-						SNew(SBorder).BorderImage(&BarFillBrush).BorderBackgroundColor(ParkourUI::ColCyan())
+						SNew(SBorder).BorderImage(&BarFillBrush).BorderBackgroundColor(ParkourSport::Spray())
 					]
 				]
 			]
-		];
+		],
+		1.2f, 7.f);
 }
 
 // ---------------------------------------------------------------- key hints
@@ -476,44 +520,46 @@ TSharedRef<SWidget> SParkourHUD::BuildHints()
 	};
 
 	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+	int32 Index = 0;
 	for (const FHint& Hint : Hints)
 	{
 		const EParkourAction Action = Hint.Action;
-		Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 3.f, 0.f, 0.f))
+		Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 12.f, 0.f))
 			[
 				SNew(STextBlock)
 				.Text(FText::FromString(Hint.Label))
-				.Font(ParkourUI::Font(15))
-				.ColorAndOpacity(FSlateColor(ParkourUI::ColMuted()))
-				.ShadowOffset(FVector2D(0.f, 1.f))
-				.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f))
+				.Font(ParkourSport::MarkerOutlined(17, ParkourSport::Ink(), 5))
+				.ColorAndOpacity(FSlateColor(ParkourSport::White()))
 			]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SBox).MinDesiredWidth(54.f)
+				SNew(SBox).MinDesiredWidth(58.f)
 				[
-					SNew(SBorder)
-					.BorderImage(&KeycapBrush)
-					.HAlign(HAlign_Center)
-					.Padding(FMargin(10.f, 3.f, 10.f, 4.f))
-					[
-						SNew(STextBlock)
-						.Text_Lambda([this, Action]()
-						{
-							const UParkourSettings* S = GetSettings();
-							return S ? S->GetKey(Action).GetDisplayName(false) : FText::GetEmpty();
-						})
-						.Font(ParkourUI::Font(16))
-						.ColorAndOpacity(FSlateColor(ParkourUI::ColText()))
-					]
+					Tilt(
+						SNew(SBorder)
+						.BorderImage(&KeycapBrush)
+						.HAlign(HAlign_Center)
+						.Padding(FMargin(10.f, 2.f, 10.f, 3.f))
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this, Action]()
+							{
+								const UParkourSettings* S = GetSettings();
+								return S ? S->GetKey(Action).GetDisplayName(false) : FText::GetEmpty();
+							})
+							.Font(ParkourSport::Marker(18))
+							.ColorAndOpacity(FSlateColor(ParkourSport::Ink()))
+						],
+						(Index % 2 == 0) ? -2.f : 1.5f)
 				]
 			]
 		];
+		++Index;
 	}
-	return SNew(SBox).WidthOverride(190.f)
+	return SNew(SBox).WidthOverride(220.f)
 		[
 			Box
 		];
