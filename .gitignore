@@ -72,3 +72,6 @@ Plugins/**/Intermediate/*
 
 # Cache files for the editor to use
 DerivedDataCache/*
+# Packaged game builds and release archives (publish them as GitHub Releases, not in the repo)
+Momentum_Build/
+*.zip
